@@ -131,3 +131,15 @@ window.addEventListener('beforeunload',event=>{if(busy){event.preventDefault();e
 $('direct-disk').checked=diskSupported;$('disk-hint').textContent=diskSupported?'Best for large media. Choose a destination before converting.':'Not available in this browser. Downloads have a 256 MiB output limit; desktop Chrome/Edge can save larger media directly to disk.';
 setMode('convert');
 if(!window.Worker||!window.WebAssembly)showError('This browser does not support the local processing engine. Please use a current desktop browser.');
+
+// Move the same controls so selection, listeners and keyboard state are retained.
+const workspaceNav = $('workspace-nav');
+const mobileNavigation = window.matchMedia('(max-width: 800px)');
+function placeWorkspaceNavigation() {
+  const focused = workspaceNav.contains(document.activeElement) ? document.activeElement : null;
+  const anchor = document.querySelector(mobileNavigation.matches ? '.hero' : '.nav-caption');
+  anchor.after(workspaceNav);
+  focused?.focus({ preventScroll: true });
+}
+mobileNavigation.addEventListener('change', placeWorkspaceNavigation);
+placeWorkspaceNavigation();
