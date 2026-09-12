@@ -1,0 +1,45 @@
+﻿JaiConvert — third-party notices
+
+The app uses the following unmodified upstream packages. Their license notices
+are copied into /licenses/ during build. Source and build instructions are
+available from the upstream projects below; the app's source imports these
+packages through npm and can be rebuilt with replacement versions.
+
+Mediabunny and @mediabunny/mp3-encoder 1.55.7 — Mozilla Public License 2.0
+https://github.com/Vanilagy/mediabunny
+https://github.com/Vanilagy/mediabunny/tree/main/packages/mp3-encoder
+The MP3 encoder incorporates LAME (LGPL). Thanks to the LAME project.
+LAME source: https://sourceforge.net/projects/lame/files/lame/
+LAME licensing: https://lame.sourceforge.io/license.txt
+The encoder package README contains complete instructions for rebuilding its
+WASM bridge with a replacement LAME library. Copies of that README and the
+package's source are provided under /licenses/mp3-encoder-source/.
+
+Transformers.js 4.2.0 — Apache License 2.0
+https://github.com/huggingface/transformers.js
+ONNX Runtime — MIT
+https://github.com/microsoft/onnxruntime
+Whisper model architecture/weights — MIT
+https://github.com/openai/whisper
+Browser-compatible ONNX models:
+https://huggingface.co/onnx-community/whisper-tiny
+https://huggingface.co/onnx-community/whisper-base
+Model assets are fetched on demand from their providers, not included in the app.
+
+PDF.js / pdfjs-dist 6.3.289 — Apache License 2.0
+https://github.com/mozilla/pdf.js
+jsPDF 4.2.1 — MIT
+https://github.com/parallax/jsPDF
+docx 9.7.1 — MIT
+https://github.com/dolanmiu/docx
+Mammoth 1.12.2 — BSD 2-Clause
+https://github.com/mwilliamson/mammoth.js
+fflate 0.8.3 — MIT
+https://github.com/101arrowz/fflate
+
+Noto Sans — SIL Open Font License 1.1
+https://github.com/notofonts/noto-fonts
+The original font license is served at /fonts/LICENSE.txt.
+
+Additional transitive dependency notices are included where available under
+/licenses/. Dependency manifests and the lockfile identify exact versions.
