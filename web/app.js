@@ -1,6 +1,10 @@
 import './styles.css';
+import { inject } from '@vercel/analytics';
 import { category,extension,formats,groups,outputsFor,validateFile,formatBytes,outputName,prettyDuration,LIMITS } from './lib/formats.js';
 import { BoundedOutput } from './lib/output.js';
+
+inject();
+
 const $=id=>document.getElementById(id);
 const diskSupported=typeof window.showSaveFilePicker==='function'&&window.isSecureContext;
 let mode='convert',file=null,info=null,worker=null,inspection=null,busy=false,inspecting=false,url=null,fileStream=null,memory=null,resultSize=0,startTime=0,lastWriteUI=0,exporting=false;

@@ -1,6 +1,6 @@
 # JaiConvert — browser edition
 
-A static, single-file converter and local audio transcription workspace. The web app runs on the visitor's device. It has no processing API, user database, account system, analytics SDK, or content-upload endpoint.
+A static, single-file converter and local audio transcription workspace. The web app runs on the visitor's device. It has no processing API, user database, account system, or content-upload endpoint. Website traffic is measured with Vercel Web Analytics; file processing stays on the visitor's device.
 
 ## Run locally
 
@@ -87,3 +87,13 @@ py tests/web/large_file_test.py
 `predev` / `prebuild` copy required ONNX/PDF assets and upstream notices from pinned npm dependencies into `web/public`. Keep the lockfile checked in. The `sharp` and `adm-zip` overrides fix audited transitive packages used by the dependency's Node distribution; the browser uses its web build.
 
 See `web/public/third-party-notices.txt` for the processing libraries and font attribution.
+
+## Website analytics
+
+The frontend initializes `@vercel/analytics` once through its vanilla JavaScript `inject()` API. This records website traffic, not successful file conversions. No custom events containing filenames, file contents, transcripts, or processing errors are sent.
+
+Enable Web Analytics for this project in the Vercel dashboard, then deploy. The production script and collection routes are provided by Vercel under the site's origin, which is already allowed by the content security policy. A plain local static server does not provide those routes, so a missing analytics script there is expected; actual collection must be checked on the deployed site. Development mode uses the SDK's debug script.
+
+The privacy dialog discloses analytics separately from local file processing. Basic analytics can include page URLs, referrers, browser/device information, and connection metadata. Do not put file contents or other private information into URLs or custom analytics events.
+
+Setup reference: https://vercel.com/docs/analytics/quickstart
