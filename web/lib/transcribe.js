@@ -1,3 +1,4 @@
+import { speechOptions, isSilent } from './speech-options.js';
 import { openMedia } from './media.js';
 import { Output,StreamTarget,WavOutputFormat,Conversion } from 'mediabunny';
 import { mergeTranscript } from './transcript.js';
@@ -11,7 +12,7 @@ export async function transcribe(file,options,context){
     const {pipeline,env}=await import('@huggingface/transformers');
     env.allowLocalModels=false;env.useBrowserCache=Boolean(options.cache);env.useWasmCache=false;
     env.backends.onnx.wasm.numThreads=1;env.backends.onnx.wasm.wasmPaths='/onnx/';
-    const model=options.model==='base'?'onnx-community/whisper-base':'onnx-community/whisper-tiny';
+    const {model,generation}=speechOptions(options);
     // Avoid ORT's extended QDQ fusion regression for tied Whisper embeddings.
     // https://github.com/microsoft/onnxruntime/issues/28306
     recognizer=await pipeline('automatic-speech-recognition',model,{device:'wasm',dtype:'q8',session_options:{graphOptimizationLevel:'basic'},progress_callback:event=>{
@@ -21,7 +22,9 @@ export async function transcribe(file,options,context){
     const duration=await input.computeDuration();let transcript='',buffer=new Float32Array(30*16000),used=0,processed=0,hasNew=false;
     const run=async()=>{
       context.progress('Transcribing on your device',Number.isFinite(duration)?Math.min(processed/duration,0.99):null);
-      const result=await recognizer(buffer.slice(0,used),{return_timestamps:false,task:'transcribe',...(options.language&&options.language!=='auto'?{language:options.language}:{})});
+      const samples=buffer.slice(0,used);
+      if(isSilent(samples)){hasNew=false;return;}
+      const result=await recognizer(samples,{return_timestamps:false,...generation});
       transcript=mergeTranscript(transcript,result.text);
       if(transcript.length>LIMITS.transcriptCharacters)throw new Error('The transcript exceeds the 2-million-character safety limit. Use a shorter recording.');
       context.transcript(transcript);hasNew=false;

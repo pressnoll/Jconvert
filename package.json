@@ -15,7 +15,9 @@
     "node": ">=22.12"
   },
   "dependencies": {
+    "@ffmpeg/core": "0.12.10",
     "@huggingface/transformers": "4.2.0",
+    "@matbee/libreoffice-converter": "2.7.2",
     "@mediabunny/mp3-encoder": "1.55.7",
     "@vercel/analytics": "^2.0.1",
     "docx": "9.7.1",

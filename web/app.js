@@ -22,20 +22,26 @@ function updateControls(){
   $('transcript').readOnly=busy;$('clear-model-cache').disabled=busy;
 }
 function refreshOptions(){
+  updateControls(); // Re-enable controls when their previously hidden section becomes relevant.
   const output=$('output-format').value,ext=file?extension(file.name):'',kind=file?category(file.name):null;
   $('format-hint').textContent=formats[output]?.detail||'Only compatible conversion options appear here.';
   $('audio-options').hidden=!(kind==='media'&&['mp3','m4a','ogg'].includes(output));
+  if(['mpeg','mpg','mpe','mp2'].includes(ext)&&output==='ogg')$('format-hint').textContent='OGG audio with Vorbis encoding for MPEG inputs.';
   $('image-options').hidden=kind!=='image';
+  $('document-options').hidden=!(ext==='pdf'&&output==='docx');
   $('image-quality').disabled=busy||!['jpg','webp'].includes(output);
   $('page-options').hidden=!(ext==='pdf'&&['png','jpg'].includes(output));
   let note='';
   if(kind==='image')note='Animated files become one still image. Color profiles and metadata are not preserved; transparent areas become white in JPG/PDF.';
   if(kind==='document'&&['pdf','txt','docx'].includes(output))note='Text conversion: original page layout, images, and rich formatting are not preserved. Scanned PDFs need OCR, which is not included.';
+  if(ext==='docx'&&output==='pdf')note='Preserves document structure using a local office renderer. First use downloads about 236 MiB. Missing fonts and advanced Word features may change the layout; review the PDF before sharing.';
+  if(ext==='pdf'&&output==='docx')note=$('document-mode').value==='text'?'Editable text only: images, tables, and page layout are removed. Scans require OCR.':'Preserves the pages as high-resolution images inside Word. The text is not editable or searchable. Keep your original PDF for full vector quality.';
   if(output==='csv')note='Flat JSON objects only. Formula-like text gets an apostrophe prefix to prevent spreadsheet formula execution.';
   if(output==='wav')note='WAV can be much larger than the video. Very large outputs use RF64 WAV; confirm your audio editor supports it.';
   if(kind==='media'&&['mp4','webm'].includes(output))note='Only the primary video and audio tracks are saved. Extra tracks and subtitles are omitted.';
+  if(['mpeg','mpg','mpe','mp2'].includes(ext))note+=' Uses additional local codecs (31 MiB download). Compatibility output is limited to 256 MiB, including when saving to disk.';
   $('conversion-note').textContent=note;$('conversion-note').hidden=!note;
-  for(const id of ['audio-options','image-options','page-options','conversion-settings','transcription-settings'])if($(id).hidden)$(id).querySelectorAll('input,select').forEach(control=>control.disabled=true);
+  for(const id of ['audio-options','image-options','page-options','document-options','conversion-settings','transcription-settings'])if($(id).hidden)$(id).querySelectorAll('input,select').forEach(control=>control.disabled=true);
 }
 function setMode(next){
   if(busy)return;mode=next;inspection?.terminate();inspection=null;inspecting=false;file=null;info=null;$('file-input').value='';$('selected-file').hidden=true;releaseResult();clearError();
@@ -54,6 +60,7 @@ async function selectFile(selected){
   try{validateFile(selected,mode);}catch(error){file=null;$('selected-file').hidden=true;$('file-input').value='';showError(error.message);updateControls();return;}
   file=selected;$('selected-file').hidden=false;$('file-name').textContent=file.name;$('file-name').title=file.name;$('file-type').textContent=extension(file.name);$('file-meta').textContent=formatBytes(file.size);$('file-detail').textContent='Checking file…';
   $('output-format').replaceChildren(...outputsFor(file.name,mode).map(format=>new Option(formats[format].label,format)));
+  $('document-mode').value='appearance';
   $('image-width').value='';$('pdf-page').value='1';$('pdf-page').removeAttribute('max');
   inspecting=true;refreshOptions();updateControls();
   const current=createWorker();inspection=current;
@@ -67,7 +74,7 @@ async function selectFile(selected){
   current.onerror=()=>{if(inspection!==current)return;clearTimeout(timeout);current.terminate();inspection=null;inspecting=false;file=null;showError('The processing engine could not load. Reload the page and try again.');updateControls();};
   current.postMessage({type:'start',action:'inspect',file,options:{}});
 }
-function selectedOptions(){return {format:$('output-format').value,bitrate:$('bitrate').value,width:$('image-width').value,quality:$('image-quality').value,page:$('pdf-page').value,model:$('model').value,language:$('language').value,cache:$('cache-model').checked};}
+function selectedOptions(){return {documentMode:$('document-mode').value,format:$('output-format').value,bitrate:$('bitrate').value,width:$('image-width').value,quality:$('image-quality').value,page:$('pdf-page').value,model:$('model').value,language:$('language').value,cache:$('cache-model').checked};}
 function status(phase,value){$('status-title').textContent=phase;if(Number.isFinite(value))$('progress').value=Math.max(0,Math.min(1,value));else $('progress').removeAttribute('value');}
 async function abortOutput(){const stream=fileStream;fileStream=null;if(stream)try{await stream.abort();}catch{}memory=null;}
 async function stop(error=null){const old=worker;worker=null;old?.terminate();await abortOutput();busy=false;exporting=false;$('status-panel').hidden=true;updateControls();refreshOptions();if($('transcript').value){$('result-title').textContent='Partial transcript';$('result-description').textContent='Processing stopped. You can review and export the text recovered so far.';}if(error)showError(error);}
@@ -119,6 +126,7 @@ $('convert-form').addEventListener('submit',event=>{event.preventDefault();start
 $('file-input').addEventListener('change',event=>{if(event.target.files.length)selectFile(event.target.files[0]);});
 $('clear-file').addEventListener('click',()=>setMode(mode));
 $('output-format').addEventListener('change',refreshOptions);
+$('document-mode').addEventListener('change',refreshOptions);
 $('cancel-button').addEventListener('click',async()=>{$('cancel-button').disabled=true;await stop();$('status-panel').hidden=false;status('Cancelled. No conversion was saved.',0);$('cancel-button').hidden=true;$('progress-detail').textContent='You can choose another format or start again.';});
 const zone=$('dropzone');for(const name of ['dragenter','dragover'])zone.addEventListener(name,event=>{event.preventDefault();if(!busy)zone.classList.add('dragging');});for(const name of ['dragleave','drop'])zone.addEventListener(name,event=>{event.preventDefault();zone.classList.remove('dragging');});
 zone.addEventListener('drop',event=>{if(busy)return;if(event.dataTransfer.files.length!==1){showError('Please choose one file at a time.');return;}selectFile(event.dataTransfer.files[0]);});

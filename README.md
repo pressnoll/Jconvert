@@ -30,26 +30,28 @@ After a deployment, check a real file, a direct disk save, and one speech transc
 
 | Input | Output |
 | --- | --- |
-| MP4, MOV, WebM, MKV, MP3, WAV, M4A, AAC, FLAC, OGG, OPUS | MP3, WAV, M4A, OGG; video inputs also offer MP4/WebM |
+| MPEG, MPG, MPE, MP2, MP4, MOV, WebM, MKV, MP3, WAV, M4A, AAC, FLAC, OGG, OPUS | MP3, WAV, M4A, OGG; video inputs also offer MP4/WebM |
 | JPG, PNG, WebP, AVIF, GIF, BMP | PNG, JPG, WebP, single-page PDF |
-| PDF | TXT, text-only DOCX, selected page as PNG/JPG |
-| DOCX | TXT, reflowed text PDF |
+| PDF | TXT, DOCX with preserved page images or editable text, selected page as PNG/JPG |
+| DOCX | TXT, PDF rendered with LibreOffice WASM |
 | TXT, Markdown, CSV, JSON | TXT, reflowed PDF, text DOCX |
 | CSV | JSON array of records; values remain strings |
 | JSON array of flat objects | CSV; nested values are rejected |
 | Audio/video with speech | Editable transcript with TXT/DOCX/PDF export |
 
-Identical input/output extensions are omitted from the menu. Codec support depends on the actual track and browser, not only its extension. Encrypted media, legacy DOC, spreadsheets, presentations, OCR, batch queues, subtitle export, and full-fidelity Office conversion are not included. PDF rendering can reject advanced filters/masks. Documents with no extractable text report an error. Animated images become still images. Images lose metadata/color profiles. Text conversion does not reconstruct page layout, images, tables, or formatting; Markdown is treated as source text. The embedded PDF font covers common Latin/Greek/Cyrillic text; unsupported characters cause an explicit error suggesting DOCX/TXT instead of silently dropping them.
+Identical input/output extensions are omitted from the menu. Codec support depends on the actual track and browser, not only its extension. Encrypted media, legacy DOC, spreadsheets, presentations, OCR, batch queues, subtitle export, and guaranteed pixel-identical editable Office conversion are not included. PDF rendering can reject advanced filters/masks. Text extraction from scanned documents reports an error; PDF-to-Word page-image mode works without OCR. Animated images become still images. Images lose metadata/color profiles. Text conversion does not reconstruct page layout, images, tables, or formatting; Markdown is treated as source text. The embedded PDF font covers common Latin/Greek/Cyrillic text; unsupported characters cause an explicit error suggesting DOCX/TXT instead of silently dropping them.
 
 ## Large files and memory
 
 There is no blanket media input-byte limit. Mediabunny reads a Blob in sections and applies backpressure while output chunks are written. Desktop browsers with the File System Access picker can save to disk without retaining the complete output in memory. The original destination is committed only after successful completion; cancelling aborts the writable stream. This does not promise unlimited files: container indexing, codecs, browser memory, free disk space, device thermals, and conversion time still matter.
 
 - Browsers without direct disk access: 256 MiB output buffer, checked before allocation.
+- MPEG/MPG/MPE/MP2 use a local FFmpeg compatibility engine. Input is mounted with WORKERFS and read in slices; output is limited to 256 MiB even with direct disk saving. A write guard rejects overflow before allocation and no truncated result is offered. OGG/WebM use Vorbis audio on this path.
 - Images: 512 MiB input, 64 megapixels, maximum 32,767 pixels per side. Dimensions are checked before decoding and after decoding.
 - PDF/DOCX: 64 MiB input; other text: 32 MiB UTF-8 input.
 - DOCX archives: 128 MiB expanded data, 4,000 entries. Declared oversized entries are rejected before inflation.
 - PDFs: 1,000 pages. PDF/DOCX text export: 2 million characters.
+- PDF-to-Word page-image mode: 144 DPI, maximum 22 inches per page side, 128 MiB total PNG payload, and the existing pixel limit per page. The result preserves appearance, not editable/searchable text or vector detail.
 - Image/document output: 256 MiB. These conversions use memory; direct disk selection does not turn them into streaming decoders.
 - Large WAV output uses RF64; the destination editor must support it.
 - Only the primary video/audio tracks are retained. Extra audio tracks and subtitles are omitted.
@@ -58,7 +60,9 @@ A synthetic 5 GiB sparse MP4 fixture verifies seeking past 4 GiB and real filesy
 
 ## Transcription and privacy
 
-Transcription downloads quantized Whisper model assets from Hugging Face and runs inference locally using Transformers.js/ONNX Runtime. It processes decoded audio in 30-second windows with overlap instead of decoding the whole recording into memory. Overlap matching is heuristic; review repetitions, missing words, names, numbers, and punctuation. This is transcription, not speaker diarization. Long recordings may take longer than playback, especially on mobile.
+Transcription defaults to Whisper Base; Tiny remains available for lighter devices. Selecting English uses dedicated English weights. Other languages and automatic detection use multilingual weights. Near-digital silence is skipped, but this is not a voice-activity detector.
+
+Transcription downloads quantized Whisper model assets from Hugging Face and runs inference locally using Transformers.js/ONNX Runtime. It processes decoded audio in 30-second windows with overlap instead of decoding the whole recording into memory on the native media path. MPEG inputs first decode locally to a bounded 16 kHz mono WAV, then follow the same speech pipeline. Overlap matching is heuristic; review repetitions, missing words, names, numbers, and punctuation. This is transcription, not speaker diarization. Long recordings may take longer than playback, especially on mobile.
 
 Model caching is opt-in. Only model assets go into the `transformers-cache` Cache API store; recordings/transcripts are not persisted by the app. The privacy dialog clears that model cache. Downloaded files remain wherever the user saves them. Session data is discarded on refresh/close or when the user replaces it. Cached models do not guarantee offline availability of all app assets.
 
@@ -97,3 +101,15 @@ Enable Web Analytics for this project in the Vercel dashboard, then deploy. The 
 The privacy dialog discloses analytics separately from local file processing. Basic analytics can include page URLs, referrers, browser/device information, and connection metadata. Do not put file contents or other private information into URLs or custom analytics events.
 
 Setup reference: https://vercel.com/docs/analytics/quickstart
+
+## Document appearance and local engines
+
+Word-to-PDF uses `@matbee/libreoffice-converter` 2.7.2, preserving supported typography, tables, images, headers/footers, and pagination instead of extracting plain text. Missing fonts, unsupported Word features, fields, and differences between Word and LibreOffice can still alter the result. Review the output; this is not a guarantee of identical rendering for every document. No lossy text-only fallback is silently used.
+
+PDF-to-Word defaults to explicitly labeled page images. Each rendered page is anchored to a matching Word page. Choose editable-text mode only when formatting is unimportant. Editable PDF layout reconstruction and OCR are not implemented.
+
+The office engine downloads about 236 MiB on first use and requires substantial memory and cross-origin isolation. Vite dev/preview and Vercel send COOP/COEP headers. A plain static server without these headers cannot run the office engine. Its classic workers alone receive a CSP allowing generated JavaScript; the app retains its stricter policy. The office worker cannot contact external origins. Each job terminates its worker and releases document state; conversion has a three-minute timeout and remains cancellable.
+
+`prepare-assets.mjs` copies pinned runtime assets from npm during the build. It patches the office JavaScript initialization to prestart twelve workers and constrain office parallelism; four workers deadlocked during image export in testing. The expected upstream hooks are checked before patching. Large engine assets are ignored by Git. Deploy via the connected Git repository so Vercel installs and builds them; do not commit the WASM binaries.
+
+Run `py tests/web/fidelity_test.py` with Python Playwright, Pillow, python-docx, Chrome, and FFmpeg installed. It generates synthetic styled documents and MPEG media, checks actual downloads, compares rendered PDF round trips, tests cancellation, and checks that file contents are not uploaded. These tests do not establish universal Word compatibility or mobile memory capacity.

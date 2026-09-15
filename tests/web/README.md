@@ -29,3 +29,14 @@ Scripts serve only dist, use local ports 4173/4174/4175, and apply vercel.json
 headers. Tests do not cover real native picker UI interaction, Safari/iOS, every
 codec, every Office/PDF structure, or a deployed Vercel origin. Generated files
 and test profiles are ignored by Git.
+
+- `py tests/web/fidelity_test.py`: requires Pillow and python-docx in addition to
+  Playwright and FFmpeg. Generates a styled two-page DOCX with table, image,
+  header/footer, and MPEG media; converts all MPEG output choices, checks text
+  retention and image/color presence, compares both pages through PDF -> Word
+  page images -> PDF, and verifies editable-text mode and cancellation.
+  Uses port 4185 and path-specific production security headers.
+
+The local analytics endpoint is mocked in browser tests. Analytics ingestion is
+not tested. Transcription quality still requires representative recordings and
+language-specific evaluation; a successful short inference is only a smoke test.

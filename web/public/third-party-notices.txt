@@ -1,6 +1,6 @@
 ﻿JaiConvert — third-party notices
 
-The app uses the following unmodified upstream packages. Their license notices
+The app uses the following upstream packages. Their license notices
 are copied into /licenses/ during build. Source and build instructions are
 available from the upstream projects below; the app's source imports these
 packages through npm and can be rebuilt with replacement versions.
@@ -43,3 +43,27 @@ The original font license is served at /fonts/LICENSE.txt.
 
 Additional transitive dependency notices are included where available under
 /licenses/. Dependency manifests and the lockfile identify exact versions.
+
+Local MPEG compatibility engine: @ffmpeg/core 0.12.10 (GPL-2.0-or-later)
+https://github.com/ffmpegwasm/ffmpeg.wasm/tree/v0.12.10
+Source, bindings, dependency versions and rebuild instructions:
+https://github.com/ffmpegwasm/ffmpeg.wasm/blob/v0.12.10/Dockerfile
+https://github.com/ffmpegwasm/ffmpeg.wasm/tree/v0.12.10/src
+https://github.com/ffmpegwasm/ffmpeg.wasm/tree/v0.12.10/build
+This includes FFmpeg and additional codecs such as x264, LAME and Vorbis.
+The core JavaScript and WASM are distributed unmodified and loaded on demand.
+
+Local office renderer: @matbee/libreoffice-converter 2.7.2 (MPL-2.0)
+https://github.com/matbeedotcom/libreoffice-document-converter
+https://www.libreoffice.org/about-us/licenses/
+The generated soffice.js is modified during our build to prestart twelve workers
+and set MAX_CONCURRENCY=1 before initialization. The modified JavaScript is
+served at /office/2.7.2/soffice.js. The complete patch and exact npm version are
+in scripts/prepare-assets.mjs and package-lock.json in the app source repository:
+https://github.com/pressnoll/Jconvert
+Other office runtime files are unmodified. Upstream source/build instructions
+and bundled component licensing remain applicable.
+
+License texts for the added engines:
+/engine-notices/FFmpeg-GPL-2.0.txt
+/engine-notices/MPL-2.0.txt

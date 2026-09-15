@@ -36,3 +36,6 @@ tests/browser-profile/
 tests/*.png
 tests/converted-*
 tests/transcript.*
+
+web/public/office/
+web/public/compat/

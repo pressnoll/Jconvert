@@ -2,13 +2,18 @@ import functools,http.server,pathlib,threading,json,sys,os,tempfile
 from playwright.sync_api import sync_playwright
 ROOT=pathlib.Path(os.environ.get('JAICONVERT_ROOT',str(pathlib.Path(__file__).resolve().parents[2])))
 OUT=pathlib.Path(tempfile.gettempdir())/'jconvert-mobile-fix';OUT.mkdir(exist_ok=True)
+from server_headers import headers_for
 class Handler(http.server.SimpleHTTPRequestHandler):
+ def end_headers(self):
+  for key,value in headers_for(self.path):self.send_header(key,value)
+  super().end_headers()
  def log_message(self,*args):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',4181),functools.partial(Handler,directory=str(ROOT/'dist')))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.environ.get('CHROME_PATH',r'C:\Program Files\Google\Chrome\Application\chrome.exe'),headless=True)
  page=browser.new_page(is_mobile=True,has_touch=True,device_scale_factor=1)
+ page.route('**/_vercel/insights/script.js',lambda r:r.fulfill(content_type='application/javascript',body=''))
  if '--fixed' in sys.argv:page.route('**/*.css',lambda route:route.fulfill(path=str(OUT/'styles.css'),content_type='text/css'))
  problems=[]
  for width in [320,360,375,390,430,580,600,768,1024,1440]:

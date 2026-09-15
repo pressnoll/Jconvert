@@ -23,3 +23,19 @@ for(const [relative,metadata] of Object.entries(lock.packages||{})){
  for(const file of files)if(/^(licen[sc]e|copying|notice)/i.test(file))try{await copyFile(path.join(directory,file),path.join(assets,'licenses',label+'-'+file));}catch{}
 }
 await writeFile(path.join(assets,'licenses/dependency-inventory.txt'),inventory.join('\n')+'\n');
+
+// Pinned local engines: generated during build, never committed as large binaries.
+await mkdir(path.join(assets,'office/2.7.2'),{recursive:true});
+for(const file of ['soffice.js','soffice.wasm','soffice.data','soffice.worker.js'])await copyFile(path.join(root,'node_modules/@matbee/libreoffice-converter/wasm',file),path.join(assets,'office/2.7.2',file));
+await copyFile(path.join(root,'node_modules/@matbee/libreoffice-converter/dist/browser.worker.global.js'),path.join(assets,'office/2.7.2/browser.worker.global.js'));
+await mkdir(path.join(assets,'compat/0.12.10'),{recursive:true});
+for(const file of ['ffmpeg-core.js','ffmpeg-core.wasm'])await copyFile(path.join(root,'node_modules/@ffmpeg/core/dist/esm',file),path.join(assets,'compat/0.12.10',file));
+
+// This build deadlocks when image export exhausts its four prestarted workers.
+// Reserve twelve before entering synchronous WASM; cap office parallelism at one.
+// The pinned initialization hooks are checked so upgrades cannot skip the fix.
+const officeJsPath=path.join(assets,'office/2.7.2/soffice.js');
+const officeJs=await readFile(officeJsPath,'utf8');
+const hook='ENV.SAL_LOG="+WARN"';
+if(!officeJs.includes(hook)||!officeJs.includes('var pthreadPoolSize=4;'))throw new Error('Office runtime initialization hook changed; review the pinned engine.');
+await writeFile(officeJsPath,officeJs.replace(hook,hook+';ENV.MAX_CONCURRENCY="1"').replace('var pthreadPoolSize=4;', 'var pthreadPoolSize=12;'));

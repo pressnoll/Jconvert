@@ -1,8 +1,8 @@
-﻿export const MiB = 1024 ** 2;
+export const MiB = 1024 ** 2;
 export const GiB = 1024 ** 3;
 export const LIMITS = Object.freeze({ documentBytes: 64 * MiB, textBytes: 32 * MiB, expandedDocxBytes: 128 * MiB, imageBytes: 512 * MiB, imagePixels: 64_000_000, bufferedOutputBytes: 256 * MiB, pdfPages: 1000, transcriptCharacters: 2_000_000 });
 export const groups = Object.freeze({
-  media: ['mp4','mov','webm','mkv','mp3','wav','m4a','aac','flac','ogg','opus'],
+  media: ['mpeg','mpg','mpe','mp2','mp4','mov','webm','mkv','mp3','wav','m4a','aac','flac','ogg','opus'],
   image: ['jpg','jpeg','png','webp','avif','gif','bmp'],
   document: ['pdf','docx','txt','md','csv','json'],
 });
@@ -16,9 +16,9 @@ export const formats = Object.freeze({
   png: { label:'PNG image', mime:'image/png', detail:'Lossless image with transparency. PDF conversion saves the selected page.' },
   jpg: { label:'JPG image', mime:'image/jpeg', detail:'Smaller image. Transparent areas become white.' },
   webp: { label:'WebP image', mime:'image/webp', detail:'Compact image with transparency.' },
-  pdf: { label:'PDF document', mime:'application/pdf', detail:'A readable PDF. Text documents are reflowed; original document layout is not preserved.' },
+  pdf: { label:'PDF document', mime:'application/pdf', detail:'Word documents use an office layout engine. Plain text is typeset into a new PDF.' },
   txt: { label:'Plain text', mime:'text/plain;charset=utf-8', detail:'UTF-8 text. Formatting, images, and tables are not preserved.' },
-  docx: { label:'Word document', mime:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', detail:'An editable document made from extracted text. Layout is not reconstructed.' },
+  docx: { label:'Word document', mime:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', detail:'PDF pages can be preserved as images, or extracted as editable text. Choose the output mode below.' },
   csv: { label:'CSV table', mime:'text/csv;charset=utf-8', detail:'A flat table. JSON input must be an array of objects with scalar values.' },
   json: { label:'JSON data', mime:'application/json', detail:'CSV rows become objects using the header row. Values remain text.' },
 });
@@ -27,7 +27,7 @@ export function category(name) { const ext = extension(name); return Object.keys
 export function outputsFor(name, mode='convert') {
   const ext=extension(name), type=category(name);
   if (mode==='transcribe') return type==='media' ? ['txt','docx','pdf'] : [];
-  if (type==='media') return ['mp3','wav','m4a','ogg', ...(['mp4','mov','webm','mkv'].includes(ext) ? ['mp4','webm'] : [])].filter(x=>x!==ext);
+  if (type==='media') return ['mp3','wav','m4a','ogg', ...(['mpeg','mpg','mpe','mp4','mov','webm','mkv'].includes(ext) ? ['mp4','webm'] : [])].filter(x=>x!==ext);
   if (type==='image') return ['png','jpg','webp','pdf'].filter(x=>x!==(ext==='jpeg'?'jpg':ext));
   if (ext==='pdf') return ['txt','docx','png','jpg'];
   if (ext==='docx') return ['txt','pdf'];
@@ -54,3 +54,5 @@ export function prettyDuration(value) { return Number.isFinite(value) ? `${Math.
 export function assertPixels(width,height) {
   if (!width || !height || width*height>LIMITS.imagePixels || width>32767 || height>32767) throw new Error('This image is too large to render safely. Maximum: 64 megapixels and 32,767 pixels per side.');
 }
+
+export const needsCompat = name => ['mpeg','mpg','mpe','mp2'].includes(extension(name));

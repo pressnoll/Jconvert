@@ -2,11 +2,11 @@ import os
 import functools, http.server, json, pathlib, threading, time, sys
 from playwright.sync_api import sync_playwright
 ROOT=pathlib.Path(__file__).resolve().parents[2]
-HEADERS=json.loads((ROOT/'vercel.json').read_text(encoding='utf-8-sig'))['headers'][0]['headers']
+from server_headers import headers_for
 class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map={**http.server.SimpleHTTPRequestHandler.extensions_map,'.mjs':'text/javascript','.wasm':'application/wasm'}
     def end_headers(self):
-        for header in HEADERS:self.send_header(header['key'],header['value'])
+        for key,value in headers_for(self.path):self.send_header(key,value)
         super().end_headers()
     def log_message(self,*args):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',4173),functools.partial(Handler,directory=str(ROOT/'dist')))
@@ -18,6 +18,7 @@ with sync_playwright() as p:
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('console',lambda m:print('CONSOLE',m.type,m.text[:500],flush=True) if m.type=='error' else None)
     page.on('request',lambda r:requests.append((r.method,r.url)))
+    page.route('**/_vercel/insights/script.js',lambda route:route.fulfill(content_type='application/javascript',body=''))
     page.goto('http://127.0.0.1:4173')
     page.screenshot(path=str(ROOT/'tests/desktop.png'),full_page=True)
     def convert(source,target):

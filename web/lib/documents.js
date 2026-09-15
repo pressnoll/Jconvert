@@ -17,7 +17,7 @@ let pdfModule; const pdfTasks=new WeakMap();
 async function pdfLibrary(){if(!pdfModule){pdfModule=await import('pdfjs-dist');const worker=await import('pdfjs-dist/build/pdf.worker.min.mjs?url');pdfModule.GlobalWorkerOptions.workerPort=new Worker(worker.default,{type:'module'});}return pdfModule;}
 async function openPdf(file){const lib=await pdfLibrary();const task=lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,useSystemFonts:false,disableFontFace:true,useWorkerFetch:true,CanvasFactory:WorkerCanvasFactory,FilterFactory:WorkerFilterFactory,maxImageSize:LIMITS.imagePixels,canvasMaxAreaInBytes:64*1024*1024,cMapUrl:new URL('/pdf/cmaps/',self.location.origin).href,cMapPacked:true,standardFontDataUrl:new URL('/pdf/standard_fonts/',self.location.origin).href,wasmUrl:new URL('/pdf/wasm/',self.location.origin).href});try{const pdf=await task.promise;pdfTasks.set(pdf,task);return pdf;}catch(error){await task.destroy();throw error;}}
 export async function inspectPdf(file){const pdf=await openPdf(file);try{return {pages:pdf.numPages};}finally{await pdfTasks.get(pdf).destroy();}}
-async function docxText(file){
+export async function validateDocx(file){
   const bytes=new Uint8Array(await file.arrayBuffer());
   // Validate expanded ZIP payloads BEFORE handing the archive to the DOCX parser.
   const {Unzip,UnzipInflate}=await import('fflate');let total=0,entries=0,xml=false,finished=0;
@@ -25,6 +25,10 @@ async function docxText(file){
   unzip.register(UnzipInflate);
   for(let i=0;i<bytes.length;i+=65536)unzip.push(bytes.subarray(i,i+65536),i+65536>=bytes.length);
   if(!xml||finished!==entries)throw new Error('This is not a complete, supported DOCX document.');
+  return bytes;
+}
+async function docxText(file){
+  const bytes=await validateDocx(file);
   const mammoth=await import('mammoth/mammoth.browser.js');const result=await (mammoth.default||mammoth).extractRawText({arrayBuffer:bytes.buffer});return result.value;
 }
 export async function textPdf(text){
@@ -53,6 +57,9 @@ export async function convertDocument(file,options,progress){
     const pdf=await openPdf(file);
     try{
       if(pdf.numPages>LIMITS.pdfPages)throw new Error('PDF processing supports up to 1,000 pages.');
+      if(options.format==='docx' && options.documentMode!=='text'){
+        const {pdfPagesToWord}=await import('./pdf-word.js');return await pdfPagesToWord(pdf,progress);
+      }
       if(['png','jpg'].includes(options.format)){
         const pageNo=Number(options.page||1);if(!Number.isInteger(pageNo)||pageNo<1||pageNo>pdf.numPages)throw new Error(`Choose a page between 1 and ${pdf.numPages}.`);
         const page=await pdf.getPage(pageNo),viewport=page.getViewport({scale:2});assertPixels(Math.ceil(viewport.width),Math.ceil(viewport.height));
@@ -66,7 +73,10 @@ export async function convertDocument(file,options,progress){
       }
       if(!text.trim())throw new Error('This PDF has no extractable text. Scanned documents need OCR, which is not included yet.');
     }finally{await pdfTasks.get(pdf).destroy();}
-  }else if(ext==='docx')text=await docxText(file);
+  }else if(ext==='docx'){
+    if(options.format==='pdf'){await validateDocx(file);const {wordPdf}=await import('./office.js');return wordPdf(file,progress);}
+    text=await docxText(file);
+  }
   else {try{text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());}catch{throw new Error('This text file is not UTF-8. Save it as UTF-8 and try again.');}}
   if(options.format==='json')return new Blob([JSON.stringify(parseCsv(text),null,2)],{type:'application/json'});
   if(options.format==='csv')return new Blob([toCsv(JSON.parse(text))],{type:'text/csv;charset=utf-8'});
