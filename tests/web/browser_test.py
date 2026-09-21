@@ -22,14 +22,16 @@ with sync_playwright() as p:
     page.goto('http://127.0.0.1:4173')
     page.screenshot(path=str(ROOT/'tests/desktop.png'),full_page=True)
     def convert(source,target):
-        page.locator('[data-mode="convert"]').click()
+        workspace='audio' if pathlib.Path(source).suffix in ['.mp4','.mp3','.wav'] else 'images' if pathlib.Path(source).suffix=='.png' else 'documents'
+        page.locator('[data-mode="'+workspace+'"]').click()
         page.locator('#file-input').set_input_files(str(ROOT/'tests/fixtures'/source))
         page.locator('#start-button:not([disabled]), #error-panel:not([hidden])').first.wait_for(state='visible',timeout=90000)
         if page.locator('#error-panel').is_visible():raise AssertionError('INSPECT '+source+': '+page.locator('#error-panel').inner_text())
         page.locator('#output-format').select_option(target)
         page.locator('#direct-disk').uncheck()
         page.locator('#start-button').click()
-        page.locator('#download-link:not([hidden]), #error-panel:not([hidden])').first.wait_for(state='visible',timeout=120000)
+        # Let the office engine's own three-minute timeout surface its error.
+        page.locator('#download-link:not([hidden]), #error-panel:not([hidden])').first.wait_for(state='visible',timeout=240000 if source.endswith('.docx') and target=='pdf' else 120000)
         if page.locator('#error-panel').is_visible():raise AssertionError(source+' -> '+target+': '+page.locator('#error-panel').inner_text())
         with page.expect_download() as event:page.locator('#download-link').click()
         download=event.value;destination=ROOT/'tests'/('converted-'+source+'.'+target);download.save_as(str(destination))
@@ -38,9 +40,13 @@ with sync_playwright() as p:
     failures=[]
     for source,target in [('sample.mp4','mp3'),('speech.wav','mp3'),('sample.mp4','wav'),('sample.mp4','webm'),('sample.png','jpg'),('sample.png','webp'),('sample.png','pdf'),('sample.txt','pdf'),('sample.txt','docx'),('sample.docx','txt'),('sample.docx','pdf'),('sample.pdf','txt'),('sample.pdf','png'),('sample.csv','json'),('sample.json','csv')]:
         try:convert(source,target)
-        except Exception as e:failures.append(str(e));print('FAIL',e,flush=True)
+        except Exception as e:
+            failures.append(source+' -> '+target+': '+str(e));print('FAIL',source,'->',target,e,flush=True)
+            if page.locator('#cancel-button').is_visible() and page.locator('#cancel-button').is_enabled():
+                page.locator('#cancel-button').click()
+                page.locator('#start-button:not([disabled])').wait_for(timeout=20000)
     # Mobile keyboard/dialog/layout check.
-    page.set_viewport_size({'width':390,'height':844});page.locator('[data-mode="convert"]').click();page.screenshot(path=str(ROOT/'tests/mobile.png'),full_page=True)
+    page.set_viewport_size({'width':390,'height':844});page.locator('[data-mode="documents"]').click();page.screenshot(path=str(ROOT/'tests/mobile.png'),full_page=True)
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.locator('#formats-open').click();assert page.locator('#formats-dialog').is_visible();page.keyboard.press('Escape');assert not page.locator('#formats-dialog').is_visible()
     assert all(method=='GET' and url.startswith(('http://127.0.0.1:4173/','blob:','data:')) for method,url in requests),requests

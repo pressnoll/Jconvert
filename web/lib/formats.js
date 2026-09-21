@@ -7,10 +7,10 @@ export const groups = Object.freeze({
   document: ['pdf','docx','txt','md','csv','json'],
 });
 export const formats = Object.freeze({
-  mp3: { label:'MP3 audio', mime:'audio/mpeg', detail:'192 kbps stereo audio. Extracts the first audio track.' },
+  mp3: { label:'MP3 audio', mime:'audio/mpeg', detail:'Compressed stereo audio at your selected bitrate. Extracts the first audio track.' },
   wav: { label:'WAV audio', mime:'audio/wav', detail:'Uncompressed audio for editing. Files can be much larger than the original.' },
   m4a: { label:'M4A audio', mime:'audio/mp4', detail:'AAC audio. Requires a compatible audio encoder in your browser.' },
-  ogg: { label:'OGG audio', mime:'audio/ogg', detail:'Opus audio in an OGG container.' },
+  ogg: { label:'OGG audio', mime:'audio/ogg', detail:'Opus audio in an OGG container. Compatibility mode uses Vorbis audio.' },
   mp4: { label:'MP4 video', mime:'video/mp4', detail:'MP4 video with compatible audio. Copies compatible tracks when possible.' },
   webm: { label:'WebM video', mime:'video/webm', detail:'WebM video for the web. Encoding support depends on your browser.' },
   png: { label:'PNG image', mime:'image/png', detail:'Lossless image with transparency. PDF conversion saves the selected page.' },
@@ -18,7 +18,7 @@ export const formats = Object.freeze({
   webp: { label:'WebP image', mime:'image/webp', detail:'Compact image with transparency.' },
   pdf: { label:'PDF document', mime:'application/pdf', detail:'Word documents use an office layout engine. Plain text is typeset into a new PDF.' },
   txt: { label:'Plain text', mime:'text/plain;charset=utf-8', detail:'UTF-8 text. Formatting, images, and tables are not preserved.' },
-  docx: { label:'Word document', mime:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', detail:'PDF pages can be preserved as images, or extracted as editable text. Choose the output mode below.' },
+  docx: { label:'Word document', mime:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', detail:'Editable Word content. PDF input offers basic formatting reconstruction, plain text, or non-editable page images.' },
   csv: { label:'CSV table', mime:'text/csv;charset=utf-8', detail:'A flat table. JSON input must be an array of objects with scalar values.' },
   json: { label:'JSON data', mime:'application/json', detail:'CSV rows become objects using the header row. Values remain text.' },
 });
@@ -29,7 +29,7 @@ export function outputsFor(name, mode='convert') {
   if (mode==='transcribe') return type==='media' ? ['txt','docx','pdf'] : [];
   if (type==='media') return ['mp3','wav','m4a','ogg', ...(['mpeg','mpg','mpe','mp4','mov','webm','mkv'].includes(ext) ? ['mp4','webm'] : [])].filter(x=>x!==ext);
   if (type==='image') return ['png','jpg','webp','pdf'].filter(x=>x!==(ext==='jpeg'?'jpg':ext));
-  if (ext==='pdf') return ['txt','docx','png','jpg'];
+  if (ext==='pdf') return ['docx','txt','png','jpg'];
   if (ext==='docx') return ['txt','pdf'];
   if (type==='document') return ['txt','pdf','docx',...(ext==='csv'?['json']:ext==='json'?['csv']:[])].filter(x=>x!==ext);
   return [];
@@ -39,6 +39,9 @@ export function validateFile(file, mode='convert') {
   const type=category(file.name);
   if (!type) throw new Error('This format is not supported yet. See Supported formats for the available conversions.');
   if (mode==='transcribe' && type!=='media') throw new Error('Choose an audio or video file for transcription.');
+  if (mode==='documents' && type!=='document') throw new Error('Choose a document here. Use Audio & video or Images for other files.');
+  if (mode==='audio' && type!=='media') throw new Error('Choose an audio or video file here. Use Documents or Images for other files.');
+  if (mode==='images' && type!=='image') throw new Error('Choose an image here. Use Documents or Audio & video for other files.');
   const cap = type==='image'?LIMITS.imageBytes:type==='document'?(['pdf','docx'].includes(extension(file.name))?LIMITS.documentBytes:LIMITS.textBytes):Infinity;
   if (file.size>cap) throw new Error(`This ${type} exceeds the ${formatBytes(cap)} processing limit. Media streaming has separate limits.`);
   return type;

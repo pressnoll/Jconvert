@@ -19,7 +19,7 @@ with sync_playwright() as p:
  for width in [320,360,375,390,430,580,600,768,1024,1440]:
   print('CHECK',width,flush=True)
   page.set_viewport_size({'width':width,'height':844});page.goto('http://127.0.0.1:4181')
-  for mode in ['convert','transcribe']:
+  for mode in ['documents','audio','images','transcribe']:
    page.locator('[data-mode="'+mode+'"]').click()
    page.evaluate('''() => {
     document.querySelector('#selected-file').hidden=false;

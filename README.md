@@ -2,6 +2,12 @@
 
 A static, single-file converter and local audio transcription workspace. The web app runs on the visitor's device. It has no processing API, user database, account system, or content-upload endpoint. Website traffic is measured with Vercel Web Analytics; file processing stays on the visitor's device.
 
+The interface separates Documents, Audio & video, Images, and Transcribe audio. Each workspace accepts its own file types, including when files are dropped onto the page. Transcription models and recognition behavior are unchanged.
+
+Audio conversion automatically switches to the existing local FFmpeg engine when required browser codecs are unavailable. If a supported decoder fails while processing a file, retry with **Compatibility** in the Audio & video workspace. MP3 inspection also retries with FFmpeg if native inspection fails. All of these paths stay on-device.
+
+WAV export retains the source sample rate and channel count and writes 16-bit PCM. The interface estimates output size when metadata is available, and conversion rejects known oversized buffered WAV outputs before encoding. Compatibility output always remains limited to 256 MiB, even with direct disk saving. The streaming browser path can save larger outputs directly to disk. Unknown durations remain subject to runtime output limits.
+
 ## Run locally
 
 Use Node.js 22.12 or newer (Node 24 recommended). From this directory:
@@ -32,7 +38,7 @@ After a deployment, check a real file, a direct disk save, and one speech transc
 | --- | --- |
 | MPEG, MPG, MPE, MP2, MP4, MOV, WebM, MKV, MP3, WAV, M4A, AAC, FLAC, OGG, OPUS | MP3, WAV, M4A, OGG; video inputs also offer MP4/WebM |
 | JPG, PNG, WebP, AVIF, GIF, BMP | PNG, JPG, WebP, single-page PDF |
-| PDF | TXT, DOCX with preserved page images or editable text, selected page as PNG/JPG |
+| PDF | Editable DOCX with basic formatting, TXT, optional non-editable page-image DOCX, selected page as PNG/JPG |
 | DOCX | TXT, PDF rendered with LibreOffice WASM |
 | TXT, Markdown, CSV, JSON | TXT, reflowed PDF, text DOCX |
 | CSV | JSON array of records; values remain strings |
@@ -47,6 +53,7 @@ There is no blanket media input-byte limit. Mediabunny reads a Blob in sections 
 
 - Browsers without direct disk access: 256 MiB output buffer, checked before allocation.
 - MPEG/MPG/MPE/MP2 use a local FFmpeg compatibility engine. Input is mounted with WORKERFS and read in slices; output is limited to 256 MiB even with direct disk saving. A write guard rejects overflow before allocation and no truncated result is offered. OGG/WebM use Vorbis audio on this path.
+- Other media can use the same engine through automatic codec fallback or explicit Compatibility mode; the same output limit applies.
 - Images: 512 MiB input, 64 megapixels, maximum 32,767 pixels per side. Dimensions are checked before decoding and after decoding.
 - PDF/DOCX: 64 MiB input; other text: 32 MiB UTF-8 input.
 - DOCX archives: 128 MiB expanded data, 4,000 entries. Declared oversized entries are rejected before inflation.
@@ -106,9 +113,17 @@ Setup reference: https://vercel.com/docs/analytics/quickstart
 
 Word-to-PDF uses `@matbee/libreoffice-converter` 2.7.2, preserving supported typography, tables, images, headers/footers, and pagination instead of extracting plain text. Missing fonts, unsupported Word features, fields, and differences between Word and LibreOffice can still alter the result. Review the output; this is not a guarantee of identical rendering for every document. No lossy text-only fallback is silently used.
 
-PDF-to-Word defaults to explicitly labeled page images. Each rendered page is anchored to a matching Word page. Choose editable-text mode only when formatting is unimportant. Editable PDF layout reconstruction and OCR are not implemented.
+PDF-to-Word now defaults to editable reconstruction, built from the existing PDF.js and DOCX libraries. No paid SDK, processing service, new account, or upload is involved. Text-based PDFs become native Word runs and flowing paragraphs with approximate font families, sizes, bold/italic styles, and text colors. Simple closed ruled grids become editable tables with basic cell fills and minimum row heights. Embedded pictures become separate images; straightforward two-column bands become borderless Word tables to retain their relative placement and reading order. Page dimensions and orientation are retained in Word sections. List markers and headers/footers remain editable body text, not automatically numbered lists or repeating Word headers/footers.
+
+This is heuristic reconstruction, not a general PDF layout engine. Missing fonts, ambiguous paragraph boundaries, complex columns, merged/borderless tables, hyperlinks, vector drawings, floating elements, backgrounds, and unusual text encodings can change or lose structure/appearance. Line wrapping and page counts can change in Word. Scanned pages without text, full-page image backgrounds, rotated/vertical text, and right-to-left text are rejected in editable mode with an explanation; OCR is not included. Plain text and explicitly non-editable page-image export remain available as separate choices. Empty pages are retained.
+
+The reconstruction adapter targets pinned PDF.js 6.3.289 operator formats. Upgrade it only alongside real-PDF regression checks. Limits include 20,000 text items, 200,000 operations, 100,000 path coordinates, 5,000 line segments, and 200 images per page, plus the existing document/text/image budgets. Unsupported complex content must not be interpreted as universally lossless conversion.
+
+Run `node scripts/make-editable-fixtures.mjs`, `npm run build`, and `py tests/web/editable_word_test.py` for real browser conversion checks. They inspect DOCX paragraphs, run formatting, editable table cells, shading, embedded image pixels, two-column containers, page geometry, rejection of unsupported layouts, and GET-only file processing. These tests establish structural editability on synthetic fixtures, not pixel-identical rendering in Microsoft Word.
 
 The office engine downloads about 236 MiB on first use and requires substantial memory and cross-origin isolation. Vite dev/preview and Vercel send COOP/COEP headers. A plain static server without these headers cannot run the office engine. Its classic workers alone receive a CSP allowing generated JavaScript; the app retains its stricter policy. The office worker cannot contact external origins. Each job terminates its worker and releases document state; conversion has a three-minute timeout and remains cancellable.
+
+Known release blocker from final browser checks: repeated Word-to-PDF jobs can intermittently time out during engine initialization. A styled document and the full-page-image fixture each converted successfully in isolated checks, but the full fidelity sequence did not complete reliably. Word-to-PDF should not yet be treated as release-verified. Timeout errors now include the last reported engine stage to aid diagnosis.
 
 `prepare-assets.mjs` copies pinned runtime assets from npm during the build. It patches the office JavaScript initialization to prestart twelve workers and constrain office parallelism; four workers deadlocked during image export in testing. The expected upstream hooks are checked before patching. Large engine assets are ignored by Git. Deploy via the connected Git repository so Vercel installs and builds them; do not commit the WASM binaries.
 

@@ -69,14 +69,16 @@ try:
         browser = p.chromium.launch(executable_path=os.environ.get('CHROME_PATH', r'C:\Program Files\Google\Chrome\Application\chrome.exe'), headless=True)
         try:
             page = browser.new_page(accept_downloads=True)
-            errors, requests = [], []
+            errors, requests, console_messages = [], [], []
             page.on('pageerror', lambda e: errors.append(str(e)))
+            page.on('console', lambda message: console_messages.append(message.text))
             page.on('request', lambda r: requests.append((r.method, r.url)))
             page.route('**/_vercel/insights/script.js', lambda r: r.fulfill(content_type='application/javascript', body=''))
             page.goto('http://127.0.0.1:4185')
             assert page.evaluate('crossOriginIsolated')
             def convert(source, target, destination, mode=None, pdf_page=1):
-                page.locator('[data-mode="convert"]').click()
+                workspace='audio' if Path(source).suffix=='.mpeg' else 'images' if Path(source).suffix=='.png' else 'documents'
+                page.locator('[data-mode="'+workspace+'"]').click()
                 page.locator('#file-input').set_input_files(str(ROOT / source))
                 page.locator('#start-button:not([disabled]),#error-panel:not([hidden])').first.wait_for(timeout=90000)
                 assert not page.locator('#error-panel').is_visible(), page.locator('#error-panel').inner_text()
@@ -88,6 +90,8 @@ try:
                 page.locator('#direct-disk').uncheck()
                 page.locator('#start-button').click()
                 page.locator('#download-link:not([hidden]),#error-panel:not([hidden])').first.wait_for(timeout=240000)
+                if page.locator('#error-panel').is_visible():
+                    print('\n'.join(console_messages[-80:]), flush=True)
                 assert not page.locator('#error-panel').is_visible(), page.locator('#error-panel').inner_text()
                 with page.expect_download() as download:
                     page.locator('#download-link').click()
@@ -122,7 +126,7 @@ try:
                 assert b'Formatting survives conversion' in z.read('word/document.xml')
                 assert not any(n.startswith('word/media/') and not n.endswith('/') for n in z.namelist())
             # A cancel during engine startup must leave no downloadable partial file.
-            page.locator('[data-mode="convert"]').click()
+            page.locator('[data-mode="documents"]').click()
             page.locator('#file-input').set_input_files(str(FIXTURES / 'layout.docx'))
             page.locator('#start-button:not([disabled])').wait_for(timeout=30000)
             page.locator('#output-format').select_option('pdf')

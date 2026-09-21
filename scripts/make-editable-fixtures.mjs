@@ -1,0 +1,31 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { jsPDF } from 'jspdf';
+await mkdir('tests/fixtures',{recursive:true});
+const pdf=new jsPDF({unit:'pt',format:'a4'});
+pdf.setFont('helvetica','bold');pdf.setFontSize(22);pdf.setTextColor(24,90,189);pdf.text('Editable project report',50,60);
+pdf.setFont('helvetica','normal');pdf.setFontSize(11);pdf.setTextColor(0);
+pdf.text('This paragraph begins on the first line and should remain editable',50,95);
+pdf.text('when it continues on the second line in the Word document.',50,109);
+pdf.setFont('helvetica','bold');pdf.text('Bold words',50,140);pdf.setFont('helvetica','normal');pdf.text(' and ',111,140);pdf.setFont('helvetica','italic');pdf.text('italic words',136,140);
+pdf.setFont('helvetica','normal');pdf.text('1. First numbered item',50,169);pdf.text('2. Second numbered item',50,187);
+pdf.setFillColor(225,235,245);pdf.rect(50,215,400,28,'F');
+for(const y of [215,243,271,299])pdf.line(50,y,450,y);
+for(const x of [50,260,450])pdf.line(x,215,x,299);
+pdf.setFont('helvetica','bold');pdf.text('Item',56,233);pdf.text('Amount',266,233);
+pdf.setFont('helvetica','normal');pdf.text('Design work',56,261);pdf.text('1200',266,261);pdf.text('Testing',56,289);pdf.text('300',266,289);
+const pixels=new Uint8ClampedArray(40*20*4);for(let i=0;i<pixels.length;i+=4){pixels[i]=210;pixels[i+1]=30;pixels[i+2]=50;pixels[i+3]=255;}
+pdf.addImage({imageData:{data:pixels,width:40,height:20},format:'PNG',x:50,y:320,width:120,height:60});
+pdf.text('Text after the picture.',50,405);
+pdf.setTextColor(255,0,0);pdf.text('Red text',50,433);pdf.setTextColor(0,0,255);pdf.text(' blue text',50+pdf.getTextWidth('Red text'),433);pdf.setTextColor(0);
+pdf.addPage('a4','landscape');pdf.setFontSize(18);pdf.text('Landscape second page',50,55);
+pdf.setFontSize(11);pdf.text('Second page text remains editable.',50,85);
+await writeFile('tests/fixtures/editable-layout.pdf',new Uint8Array(pdf.output('arraybuffer')));
+const scan=new jsPDF({unit:'pt'});scan.addImage({imageData:{data:pixels,width:40,height:20},format:'PNG',x:50,y:50,width:300,height:150});
+await writeFile('tests/fixtures/image-only.pdf',new Uint8Array(scan.output('arraybuffer')));
+const columns=new jsPDF({unit:'pt'});columns.setFontSize(18);columns.text('Two column report',200,50);columns.setFontSize(11);
+for(let n=0;n<5;n++){columns.text(`Left column line ${n+1}`,50,90+n*14);columns.text(`Right column line ${n+1}`,320,90+n*14);}
+await writeFile('tests/fixtures/two-columns.pdf',new Uint8Array(columns.output('arraybuffer')));
+const rotated=new jsPDF({unit:'pt'});rotated.text('Rotated text',150,150,{angle:45});
+await writeFile('tests/fixtures/rotated-text.pdf',new Uint8Array(rotated.output('arraybuffer')));
+const overlay=new jsPDF({unit:'pt'});overlay.addImage({imageData:{data:pixels,width:40,height:20},format:'PNG',x:0,y:0,width:595,height:842});overlay.text('Text overlay on a scan',50,70);
+await writeFile('tests/fixtures/scan-overlay.pdf',new Uint8Array(overlay.output('arraybuffer')));

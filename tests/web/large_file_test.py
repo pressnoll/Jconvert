@@ -14,6 +14,7 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('CHROME_PATH',r'C:\Program Files\Google\Chrome\Application\chrome.exe'),headless=True)
     page=browser.new_page();page.goto('http://127.0.0.1:4175')
+    page.locator('[data-mode="audio"]').click()
     page.evaluate('''async () => {
       const root=await navigator.storage.getDirectory();
       window.testOutput=await root.getFileHandle('result.mp3',{create:true});

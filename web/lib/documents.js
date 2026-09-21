@@ -57,7 +57,10 @@ export async function convertDocument(file,options,progress){
     const pdf=await openPdf(file);
     try{
       if(pdf.numPages>LIMITS.pdfPages)throw new Error('PDF processing supports up to 1,000 pages.');
-      if(options.format==='docx' && options.documentMode!=='text'){
+      if(options.format==='docx' && !['text','appearance'].includes(options.documentMode)){
+        const {pdfEditableWord}=await import('./pdf-editable.js');return await pdfEditableWord(pdf,progress);
+      }
+      if(options.format==='docx' && options.documentMode==='appearance'){
         const {pdfPagesToWord}=await import('./pdf-word.js');return await pdfPagesToWord(pdf,progress);
       }
       if(['png','jpg'].includes(options.format)){
