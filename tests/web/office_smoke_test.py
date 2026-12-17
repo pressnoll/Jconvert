@@ -35,7 +35,6 @@ try:
                 page.locator('#file-input').set_input_files(str(ROOT / source))
                 page.locator('#start-button:not([disabled])').wait_for()
                 page.locator('#output-format').select_option('pdf')
-                page.locator('#direct-disk').uncheck()
                 page.locator('#start-button').click()
                 page.locator('#download-link:not([hidden]),#error-panel:not([hidden])').first.wait_for(timeout=240000)
                 if page.locator('#error-panel').is_visible():

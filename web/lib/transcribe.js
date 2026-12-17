@@ -7,7 +7,7 @@ export async function transcribe(file,options,context){
   const input=openMedia(file);let recognizer;
   try {
     const track=await input.getPrimaryAudioTrack();if(!track)throw new Error('This file has no audio track to transcribe.');
-    if(!await track.canDecode())throw new Error('Your browser cannot decode this audio track. Try converting it to WAV with a compatible desktop tool first.');
+    if(!await track.canDecode())throw Object.assign(new Error('Additional audio decoding is required.'),{code:'MEDIA_CODEC_UNSUPPORTED'});
     context.progress('Downloading the speech model — your file stays here',null);
     const {pipeline,env}=await import('@huggingface/transformers');
     env.allowLocalModels=false;env.useBrowserCache=Boolean(options.cache);env.useWasmCache=false;

@@ -29,8 +29,6 @@ with sync_playwright() as p:
     page.locator('#file-input').set_input_files(str(ROOT/'tests/fixtures/speech.wav'))
     page.locator('#start-button:not([disabled]),#error-panel:not([hidden])').first.wait_for(state='visible',timeout=90000)
     if page.locator('#error-panel').is_visible():raise AssertionError(page.locator('#error-panel').inner_text())
-    page.locator('#language').select_option('english')
-    page.locator('#cache-model').check()
     page.locator('#start-button').click()
     started=time.monotonic();last=''
     while time.monotonic()-started<600:

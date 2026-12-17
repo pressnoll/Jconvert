@@ -1,10 +1,16 @@
+## Automatic conversion regression suite
+
+After `npm run build`, run `node tests/web/automatic_conversion.cjs` with Playwright available to Node, Chrome installed, and FFmpeg on PATH. It exercises actual Opus, OGA, WAV, MP3, AAC, M4A, FLAC, AIFF, WMA, CAF, MP2, AC3, 3GP and generic/extensionless attachments; audio extraction from MP4, WebM, MKV, AVI, FLV, WMV and TS; automatic fallback; direct saving; image/text conversions; damaged-file recovery; responsive layouts; reduced motion; and GET-only processing. Generated desktop/mobile screenshots go into the ignored `tests/` output paths.
+
+The UI exposes only the destination format. Older fidelity tests exercise retained advanced engine parameters through a test-only Worker message adapter (`engine_options.py`), not hidden product controls. Download tests emulate a browser without a native save picker; direct-save tests supply a test picker.
+
 ﻿# Browser verification
 
 Install Python Playwright (`py -m pip install playwright`) and a current Chrome.
 
 For editable PDF-to-Word, run `node scripts/make-editable-fixtures.mjs`, build, then `py tests/web/editable_word_test.py` (also needs python-docx and Pillow). This uses port 4189 and verifies actual editable DOCX content, styles, tables, cell fills, images, columns, page geometry, and unsupported-page errors without depending on the Word-to-PDF renderer.
 
-`py tests/web/audio_conversion_test.py` generates CBR stereo and VBR mono MP3s, checks WAV sample rate/channel preservation and audible PCM through native and explicit compatibility conversion, deliberately disables browser decoding to verify automatic fallback, and checks workspace file validation. Uses port 4187 and production assets/headers.
+`py tests/web/audio_conversion_test.py` generates CBR stereo and VBR mono MP3s, checks WAV sample rate/channel preservation and audible PCM through native and automatic fallback conversion, deliberately disables browser decoding to verify automatic fallback, and checks workspace file validation. Uses port 4187 and production assets/headers.
 Set CHROME_PATH to its executable if the default Windows path does not match.
 Run `npm ci`, `npm run build`, and `node scripts/make-fixtures.mjs` first.
 
@@ -16,8 +22,7 @@ ffmpeg -f lavfi -i color=c=blue:s=640x480 -frames:v 1 tests/fixtures/sample.png
 ```
 
 For speech, put a short synthetic spoken WAV at tests/fixtures/speech.wav. The
-speech test downloads public model assets, uses opt-in model caching in its
-isolated test browser profile, performs real inference, and exports three files.
+speech test downloads public model assets, uses automatic language detection without persistent model caching, performs real inference, and exports three files.
 No recording is sent to a processing service.
 
 - `py tests/web/browser_test.py`: 15 real conversions, downloads, mobile width,

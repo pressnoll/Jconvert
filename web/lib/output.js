@@ -5,7 +5,7 @@ export class BoundedOutput {
   constructor(limit = LIMITS.bufferedOutputBytes) { this.limit=limit; this.blocks=new Map(); this.size=0; this.blockSize=MiB; }
   write({position, data}) {
     const end=position+data.byteLength;
-    if(!Number.isSafeInteger(position)||position<0||end>this.limit) throw new Error('The output exceeds this browser’s 256 MiB download buffer. Use desktop Chrome or Edge with “Save directly to disk” for larger files.');
+    if(!Number.isSafeInteger(position)||position<0||end>this.limit) throw new Error('The output exceeds this browser’s 256 MiB download buffer. Use desktop Chrome or Edge for automatic direct saving of larger files.');
     for(let i=0;i<data.length;) {
       const index=Math.floor((position+i)/this.blockSize), offset=(position+i)%this.blockSize;
       let block=this.blocks.get(index); if(!block){block=new Uint8Array(this.blockSize);this.blocks.set(index,block);}

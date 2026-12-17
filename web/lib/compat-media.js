@@ -18,7 +18,7 @@ async function engine(file, progress = () => {}) {
 function probe(core) {
   core.ffprobe('-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,sample_rate,channels:format=duration', '-of', 'json', '-o', '/probe.json', '/input/source');
   // This core leaves ret at -1 on successful ffprobe; validate its JSON and streams below.
-  if (core.ret > 0) throw new Error('This MPEG file could not be read. It may be damaged or unsupported.');
+  if (core.ret > 0) throw new Error('This media file could not be read. It may be damaged or unsupported.');
   const metadata = JSON.parse(core.FS.readFile('/probe.json', { encoding: 'utf8' }));
   core.reset();
   const audio = metadata.streams?.find(s => s.codec_type === 'audio');
@@ -52,8 +52,8 @@ export async function convertCompat(file, options, progress) {
     const output = '/output.' + options.format;
     core.FS.writeFile(output, new Uint8Array());
     const exceeded = boundFileWrites(core.FS, output, LIMITS.bufferedOutputBytes);
-    core.setProgress(({ progress: fraction }) => progress('Converting with local compatibility codecs', Number.isFinite(fraction) ? Math.min(Math.max(fraction, 0), 0.99) : null));
-    progress('Converting with local compatibility codecs', null);
+    core.setProgress(({ progress: fraction }) => progress('Converting on your device', Number.isFinite(fraction) ? Math.min(Math.max(fraction, 0), 0.99) : null));
+    progress('Converting on your device', null);
     core.exec('-nostdin', '-y', '-i', '/input/source', '-map', video ? '0:v:0' : '0:a:0',
       ...(video ? ['-map', '0:a:0?'] : ['-vn']), '-map_metadata', '-1', '-sn', ...codecs[options.format],
       ...(options.forTranscription ? ['-ar','16000','-ac','1'] : !video && options.format!=='wav' ? ['-ar','48000','-ac','2'] : []), output);

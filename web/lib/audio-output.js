@@ -11,7 +11,7 @@ export function checkWavSize(info, { directDisk = false, compatibility = false }
   if (bytes !== null && bytes > LIMITS.bufferedOutputBytes && (!directDisk || compatibility)) {
     throw new Error(compatibility
       ? 'This WAV would exceed the 256 MiB compatibility limit. Use a shorter recording or a compressed output such as MP3.'
-      : 'This WAV would exceed the 256 MiB download limit. Enable Save directly to disk in desktop Chrome/Edge, or use a shorter recording or compressed output.');
+      : 'This WAV would exceed the 256 MiB download limit. Desktop Chrome/Edge can save directly to disk automatically, or choose a shorter recording or compressed output.');
   }
   return bytes;
 }

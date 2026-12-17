@@ -11,6 +11,7 @@ from docx.shared import Inches, Pt, RGBColor
 from docx.enum.section import WD_SECTION_START, WD_ORIENT
 from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
+from engine_options import install_engine_options, set_engine_options
 from server_headers import headers_for
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,6 +75,8 @@ try:
             page.on('console', lambda message: console_messages.append(message.text))
             page.on('request', lambda r: requests.append((r.method, r.url)))
             page.route('**/_vercel/insights/script.js', lambda r: r.fulfill(content_type='application/javascript', body=''))
+            install_engine_options(page)
+            page.add_init_script("window.showSaveFilePicker = undefined;")
             page.goto('http://127.0.0.1:4185')
             assert page.evaluate('crossOriginIsolated')
             def convert(source, target, destination, mode=None, pdf_page=1):
@@ -83,11 +86,7 @@ try:
                 page.locator('#start-button:not([disabled]),#error-panel:not([hidden])').first.wait_for(timeout=90000)
                 assert not page.locator('#error-panel').is_visible(), page.locator('#error-panel').inner_text()
                 page.locator('#output-format').select_option(target)
-                if mode:
-                    page.locator('#document-mode').select_option(mode)
-                if target == 'png':
-                    page.locator('#pdf-page').fill(str(pdf_page))
-                page.locator('#direct-disk').uncheck()
+                set_engine_options(page, documentMode=mode or 'editable', page=pdf_page)
                 page.locator('#start-button').click()
                 page.locator('#download-link:not([hidden]),#error-panel:not([hidden])').first.wait_for(timeout=240000)
                 if page.locator('#error-panel').is_visible():

@@ -24,7 +24,7 @@ with sync_playwright() as p:
     page.locator('#start-button:not([disabled]),#error-panel:not([hidden])').first.wait_for(state='visible',timeout=90000)
     if page.locator('#error-panel').is_visible():raise AssertionError(page.locator('#error-panel').inner_text())
     assert '5.0 GiB' in page.locator('#file-meta').inner_text()
-    page.locator('#output-format').select_option('mp3');page.locator('#direct-disk').check();page.locator('#start-button').click()
+    page.locator('#output-format').select_option('mp3');page.locator('#start-button').click()
     page.locator('#status-panel').wait_for(state='hidden',timeout=90000)
     if page.locator('#error-panel').is_visible():raise AssertionError(page.locator('#error-panel').inner_text())
     assert 'Saved to your device' in page.locator('#result-title').inner_text()

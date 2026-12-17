@@ -2,9 +2,13 @@
 
 A static, single-file converter and local audio transcription workspace. The web app runs on the visitor's device. It has no processing API, user database, account system, or content-upload endpoint. Website traffic is measured with Vercel Web Analytics; file processing stays on the visitor's device.
 
-The interface separates Documents, Audio & video, Images, and Transcribe audio. Each workspace accepts its own file types, including when files are dropped onto the page. Transcription models and recognition behavior are unchanged.
+The interface separates Documents, Audio & video, Images, and Transcribe audio. Each workspace accepts its own file types, including when files are dropped onto the page.
 
-Audio conversion automatically switches to the existing local FFmpeg engine when required browser codecs are unavailable. If a supported decoder fails while processing a file, retry with **Compatibility** in the Audio & video workspace. MP3 inspection also retries with FFmpeg if native inspection fails. All of these paths stay on-device.
+Conversion now asks only for the output format. Audio uses balanced 192 kbps encoding, images retain their original dimensions at balanced quality, and PDF-to-Word defaults to editable reconstruction. PDF-to-image saves the first page. Speech uses the Base model with automatic language detection and no persistent model caching. Existing engine APIs retain their advanced parameters for regression testing.
+
+Media inspection and conversion automatically try the local FFmpeg engine when the browser cannot read or process a file. Partial output is cleared before a conversion retry; storage failures, cancellation, and size limits are not retried. Additional inputs include OGA, AMR, AIFF, WMA, AVI, 3GP/3G2, M4V, FLV, WMV, TS/MTS/M2TS, VOB, AC3, and CAF. Common extensionless or generic `.bin`/`.dat` audio attachments are recognized from their headers. Actual codec support still depends on the bundled decoders; damaged or encrypted files are rejected.
+
+Media automatically saves through the native file picker when available; otherwise it produces a download. Image and document conversions produce downloads. Quality and compatibility controls are no longer exposed. The interface retains its four workspaces with the original warm theme, a horizontally scrollable mobile navigation bar, responsive spacing, clearer buttons, and reduced-motion support.
 
 WAV export retains the source sample rate and channel count and writes 16-bit PCM. The interface estimates output size when metadata is available, and conversion rejects known oversized buffered WAV outputs before encoding. Compatibility output always remains limited to 256 MiB, even with direct disk saving. The streaming browser path can save larger outputs directly to disk. Unknown durations remain subject to runtime output limits.
 
@@ -36,16 +40,16 @@ After a deployment, check a real file, a direct disk save, and one speech transc
 
 | Input | Output |
 | --- | --- |
-| MPEG, MPG, MPE, MP2, MP4, MOV, WebM, MKV, MP3, WAV, M4A, AAC, FLAC, OGG, OPUS | MP3, WAV, M4A, OGG; video inputs also offer MP4/WebM |
+| MPEG, MPG, MPE, MP2, MP4, MOV, WebM, MKV, MP3, WAV, M4A, AAC, FLAC, OGG, OPUS, OGA, AMR, AIFF, WMA, AVI, 3GP/3G2, M4V, FLV, WMV, TS/MTS/M2TS, VOB, AC3, CAF | MP3, WAV, M4A, OGG; video inputs also offer MP4/WebM |
 | JPG, PNG, WebP, AVIF, GIF, BMP | PNG, JPG, WebP, single-page PDF |
-| PDF | Editable DOCX with basic formatting, TXT, optional non-editable page-image DOCX, selected page as PNG/JPG |
+| PDF | Editable DOCX with basic formatting, TXT, first page as PNG/JPG |
 | DOCX | TXT, PDF rendered with LibreOffice WASM |
 | TXT, Markdown, CSV, JSON | TXT, reflowed PDF, text DOCX |
 | CSV | JSON array of records; values remain strings |
 | JSON array of flat objects | CSV; nested values are rejected |
 | Audio/video with speech | Editable transcript with TXT/DOCX/PDF export |
 
-Identical input/output extensions are omitted from the menu. Codec support depends on the actual track and browser, not only its extension. Encrypted media, legacy DOC, spreadsheets, presentations, OCR, batch queues, subtitle export, and guaranteed pixel-identical editable Office conversion are not included. PDF rendering can reject advanced filters/masks. Text extraction from scanned documents reports an error; PDF-to-Word page-image mode works without OCR. Animated images become still images. Images lose metadata/color profiles. Text conversion does not reconstruct page layout, images, tables, or formatting; Markdown is treated as source text. The embedded PDF font covers common Latin/Greek/Cyrillic text; unsupported characters cause an explicit error suggesting DOCX/TXT instead of silently dropping them.
+Identical input/output extensions are omitted from the menu. Codec support depends on the actual track and browser, not only its extension. Encrypted media, legacy DOC, spreadsheets, presentations, OCR, batch queues, subtitle export, and guaranteed pixel-identical editable Office conversion are not included. PDF rendering can reject advanced filters/masks. Text extraction from scanned documents reports an error. The internal PDF-to-Word page-image engine works without OCR but is not exposed in the simplified interface. Animated images become still images. Images lose metadata/color profiles. Text conversion does not reconstruct page layout, images, tables, or formatting; Markdown is treated as source text. The embedded PDF font covers common Latin/Greek/Cyrillic text; unsupported characters cause an explicit error suggesting DOCX/TXT instead of silently dropping them.
 
 ## Large files and memory
 
@@ -53,7 +57,7 @@ There is no blanket media input-byte limit. Mediabunny reads a Blob in sections 
 
 - Browsers without direct disk access: 256 MiB output buffer, checked before allocation.
 - MPEG/MPG/MPE/MP2 use a local FFmpeg compatibility engine. Input is mounted with WORKERFS and read in slices; output is limited to 256 MiB even with direct disk saving. A write guard rejects overflow before allocation and no truncated result is offered. OGG/WebM use Vorbis audio on this path.
-- Other media can use the same engine through automatic codec fallback or explicit Compatibility mode; the same output limit applies.
+- Other media can use the same engine through automatic codec fallback; the same output limit applies.
 - Images: 512 MiB input, 64 megapixels, maximum 32,767 pixels per side. Dimensions are checked before decoding and after decoding.
 - PDF/DOCX: 64 MiB input; other text: 32 MiB UTF-8 input.
 - DOCX archives: 128 MiB expanded data, 4,000 entries. Declared oversized entries are rejected before inflation.
@@ -115,7 +119,7 @@ Word-to-PDF uses `@matbee/libreoffice-converter` 2.7.2, preserving supported typ
 
 PDF-to-Word now defaults to editable reconstruction, built from the existing PDF.js and DOCX libraries. No paid SDK, processing service, new account, or upload is involved. Text-based PDFs become native Word runs and flowing paragraphs with approximate font families, sizes, bold/italic styles, and text colors. Simple closed ruled grids become editable tables with basic cell fills and minimum row heights. Embedded pictures become separate images; straightforward two-column bands become borderless Word tables to retain their relative placement and reading order. Page dimensions and orientation are retained in Word sections. List markers and headers/footers remain editable body text, not automatically numbered lists or repeating Word headers/footers.
 
-This is heuristic reconstruction, not a general PDF layout engine. Missing fonts, ambiguous paragraph boundaries, complex columns, merged/borderless tables, hyperlinks, vector drawings, floating elements, backgrounds, and unusual text encodings can change or lose structure/appearance. Line wrapping and page counts can change in Word. Scanned pages without text, full-page image backgrounds, rotated/vertical text, and right-to-left text are rejected in editable mode with an explanation; OCR is not included. Plain text and explicitly non-editable page-image export remain available as separate choices. Empty pages are retained.
+This is heuristic reconstruction, not a general PDF layout engine. Missing fonts, ambiguous paragraph boundaries, complex columns, merged/borderless tables, hyperlinks, vector drawings, floating elements, backgrounds, and unusual text encodings can change or lose structure/appearance. Line wrapping and page counts can change in Word. Scanned pages without text, full-page image backgrounds, rotated/vertical text, and right-to-left text are rejected in editable mode with an explanation; OCR is not included. Plain text remains available through TXT output. The engine retains non-editable page-image export internally for regression checks. Empty pages are retained.
 
 The reconstruction adapter targets pinned PDF.js 6.3.289 operator formats. Upgrade it only alongside real-PDF regression checks. Limits include 20,000 text items, 200,000 operations, 100,000 path coordinates, 5,000 line segments, and 200 images per page, plus the existing document/text/image budgets. Unsupported complex content must not be interpreted as universally lossless conversion.
 

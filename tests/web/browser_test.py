@@ -19,6 +19,7 @@ with sync_playwright() as p:
     page.on('console',lambda m:print('CONSOLE',m.type,m.text[:500],flush=True) if m.type=='error' else None)
     page.on('request',lambda r:requests.append((r.method,r.url)))
     page.route('**/_vercel/insights/script.js',lambda route:route.fulfill(content_type='application/javascript',body=''))
+    page.add_init_script("window.showSaveFilePicker = undefined;")
     page.goto('http://127.0.0.1:4173')
     page.screenshot(path=str(ROOT/'tests/desktop.png'),full_page=True)
     def convert(source,target):
@@ -28,7 +29,6 @@ with sync_playwright() as p:
         page.locator('#start-button:not([disabled]), #error-panel:not([hidden])').first.wait_for(state='visible',timeout=90000)
         if page.locator('#error-panel').is_visible():raise AssertionError('INSPECT '+source+': '+page.locator('#error-panel').inner_text())
         page.locator('#output-format').select_option(target)
-        page.locator('#direct-disk').uncheck()
         page.locator('#start-button').click()
         # Let the office engine's own three-minute timeout surface its error.
         page.locator('#download-link:not([hidden]), #error-panel:not([hidden])').first.wait_for(state='visible',timeout=240000 if source.endswith('.docx') and target=='pdf' else 120000)

@@ -40,26 +40,26 @@ try:
         errors=[]
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.route('**/_vercel/insights/script.js',lambda route:route.fulfill(content_type='application/javascript',body=''))
+        page.add_init_script("if(sessionStorage.getItem('direct')!=='yes')window.showSaveFilePicker=undefined;")
         page.goto('http://127.0.0.1:4187')
         for name,rate,channels,encoding in [('stereo-cbr',44100,2,['-b:a','192k']),('mono-vbr',22050,1,['-q:a','4'])]:
             source=folder/(name+'.mp3')
             subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','sine=frequency=440:duration=3','-ar',str(rate),'-ac',str(channels),*encoding,str(source)],check=True)
-            for engine in ['auto','compatibility','forced-fallback','direct-disk']:
+            for engine in ['auto','forced-fallback','direct-disk']:
                 force_decoder_failure=engine=='forced-fallback'
+                page.evaluate('(direct)=>sessionStorage.setItem("direct",direct)', 'yes' if engine=='direct-disk' else 'no')
+                page.reload()
                 page.locator('[data-mode="audio"]').click()
                 page.locator('#file-input').set_input_files(str(source))
                 page.locator('#start-button:not([disabled]),#error-panel:not([hidden])').first.wait_for(timeout=90000)
                 assert not page.locator('#error-panel').is_visible(),page.locator('#error-panel').inner_text()
                 page.locator('#output-format').select_option('wav')
-                page.locator('#media-engine').select_option('compatibility' if engine=='compatibility' else 'auto')
                 if engine=='direct-disk':
                     page.evaluate('''async () => {
                         const root=await navigator.storage.getDirectory();
                         window.testOutput=await root.getFileHandle('audio-test.wav',{create:true});
                         window.showSaveFilePicker=async()=>window.testOutput;
                     }''')
-                    page.locator('#direct-disk').check()
-                else: page.locator('#direct-disk').uncheck()
                 page.locator('#start-button').click()
                 page.locator('#result-panel:not([hidden]),#error-panel:not([hidden])').first.wait_for(timeout=90000)
                 assert not page.locator('#error-panel').is_visible(),page.locator('#error-panel').inner_text()
@@ -79,7 +79,7 @@ try:
                     assert abs(wav.getnframes()/rate-3)<0.2
                     samples=array.array('h',wav.readframes(wav.getnframes()))
                     assert max(abs(value) for value in samples)>500
-                if engine in ['compatibility','forced-fallback']: assert 'compatibility codecs' in page.locator('#result-description').inner_text()
+                if engine=='forced-fallback': assert 'supports outputs up to 256 MiB' in page.locator('#result-description').inner_text()
                 print('PASS',name,engine,rate,channels,flush=True)
         force_decoder_failure=False
         page.locator('[data-mode="documents"]').click()
@@ -88,8 +88,6 @@ try:
         assert page.locator('#start-button').is_disabled()
         page.locator('[data-mode="transcribe"]').click()
         assert page.locator('#transcription-settings').is_visible()
-        assert not page.locator('#media-options').is_visible()
-        assert page.locator('#model').input_value()=='base'
         assert not errors,errors
         browser.close()
 finally:

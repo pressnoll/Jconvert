@@ -34,8 +34,7 @@ try:
             page.locator('#start-button:not([disabled]),#error-panel:not([hidden])').first.wait_for(timeout=60000)
             assert not page.locator('#error-panel').is_visible(),page.locator('#error-panel').inner_text()
             assert page.locator('#output-format').input_value()=='docx'
-            assert page.locator('#document-mode').input_value()=='editable'
-            page.locator('#direct-disk').uncheck();page.locator('#start-button').click()
+            page.locator('#start-button').click()
             page.locator('#download-link:not([hidden]),#error-panel:not([hidden])').first.wait_for(timeout=60000)
         convert('editable-layout.pdf')
         assert not page.locator('#error-panel').is_visible(),page.locator('#error-panel').inner_text()
